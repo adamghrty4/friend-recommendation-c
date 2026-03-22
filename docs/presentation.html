@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Système de Recommandation d'Amis — Théorie des Graphes</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0d14;
+    --surface: #111520;
+    --surface2: #161c2e;
+    --accent: #4fffb0;
+    --accent2: #00c8ff;
+    --accent3: #ff6b6b;
+    --text: #e8edf5;
+    --text-muted: #7a8499;
+    --border: #1e2a45;
+    --node-color: #4fffb0;
+    --edge-color: #1e3a5f;
+    --highlight: #ff9f43;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Lora', serif;
+    overflow-x: hidden;
+    cursor: default;
+  }
+
+  /* ── NAVIGATION ── */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 3rem;
+    background: rgba(10,13,20,0.85);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .nav-logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.1rem;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .nav-links {
+    display: flex;
+    gap: 2rem;
+    list-style: none;
+  }
+
+  .nav-links a {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-decoration: none;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    transition: color 0.2s;
+  }
+
+  .nav-links a:hover { color: var(--accent); }
+
+  /* ── HERO ── */
+  .hero {
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    padding: 0 5rem;
+    padding-top: 5rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -30%;
+    right: -10%;
+    width: 700px;
+    height: 700px;
+    background: radial-gradient(circle, rgba(79,255,176,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .hero::after {
+    content: '';
+    position: absolute;
+    bottom: -20%;
+    left: -10%;
+    width: 500px;
+    height: 500px;
+    background: radial-gradient(circle, rgba(0,200,255,0.05) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .hero-text {
+    position: relative;
+    z-index: 2;
+  }
+
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: rgba(79,255,176,0.08);
+    border: 1px solid rgba(79,255,176,0.25);
+    color: var(--accent);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    padding: 0.4rem 1rem;
+    border-radius: 100px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 1.8rem;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .hero-badge::before {
+    content: '▶';
+    font-size: 0.5rem;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(2.8rem, 5vw, 4.5rem);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    animation: fadeUp 0.6s 0.1s ease both;
+  }
+
+  h1 .line-accent { color: var(--accent); }
+  h1 .line-blue { color: var(--accent2); }
+
+  .hero-desc {
+    margin-top: 1.5rem;
+    font-size: 1.05rem;
+    color: var(--text-muted);
+    line-height: 1.8;
+    max-width: 480px;
+    animation: fadeUp 0.6s 0.2s ease both;
+  }
+
+  .hero-cta {
+    margin-top: 2.5rem;
+    display: flex;
+    gap: 1rem;
+    animation: fadeUp 0.6s 0.3s ease both;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #0a0d14;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.85rem;
+    padding: 0.85rem 2rem;
+    border-radius: 6px;
+    text-decoration: none;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    transition: all 0.2s;
+  }
+
+  .btn-primary:hover {
+    background: #fff;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(79,255,176,0.3);
+  }
+
+  .btn-secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    font-family: 'Syne', sans-serif;
+    font-size: 0.85rem;
+    padding: 0.85rem 2rem;
+    border-radius: 6px;
+    text-decoration: none;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    transition: all 0.2s;
+  }
+
+  .btn-secondary:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* ── GRAPH CANVAS ── */
+  .hero-visual {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+    animation: fadeUp 0.6s 0.4s ease both;
+  }
+
+  .graph-container {
+    width: 420px;
+    height: 420px;
+    position: relative;
+  }
+
+  svg.graph-svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .edge {
+    stroke: var(--edge-color);
+    stroke-width: 1.5;
+    transition: stroke 0.3s;
+  }
+
+  .edge.active {
+    stroke: rgba(79,255,176,0.5);
+    stroke-width: 2;
+    filter: drop-shadow(0 0 4px rgba(79,255,176,0.4));
+  }
+
+  .node circle {
+    fill: var(--surface2);
+    stroke: var(--node-color);
+    stroke-width: 2;
+    transition: all 0.3s;
+    cursor: pointer;
+  }
+
+  .node circle:hover {
+    fill: rgba(79,255,176,0.15);
+    stroke-width: 3;
+    filter: drop-shadow(0 0 10px rgba(79,255,176,0.6));
+  }
+
+  .node text {
+    fill: var(--accent);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    font-weight: 500;
+    text-anchor: middle;
+    dominant-baseline: central;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .node-label {
+    fill: var(--text-muted);
+    font-family: 'Syne', sans-serif;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    pointer-events: none;
+  }
+
+  /* ── SECTIONS ── */
+  section {
+    padding: 6rem 5rem;
+    position: relative;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 3.5rem;
+  }
+
+  .section-number {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--accent);
+    letter-spacing: 0.2em;
+    opacity: 0.6;
+  }
+
+  .section-line {
+    height: 1px;
+    width: 60px;
+    background: var(--accent);
+    opacity: 0.3;
+  }
+
+  h2 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: clamp(2rem, 3.5vw, 3rem);
+    letter-spacing: -0.02em;
+  }
+
+  h2 .accent { color: var(--accent); }
+
+  h3 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 1.3rem;
+    letter-spacing: -0.01em;
+    margin-bottom: 0.8rem;
+  }
+
+  /* ── CARDS GRID ── */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 2rem;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s;
+  }
+
+  .card:hover {
+    border-color: var(--accent);
+    transform: translateY(-4px);
+    box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), transparent);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .card:hover::before { opacity: 1; }
+
+  .card-icon {
+    font-size: 1.8rem;
+    margin-bottom: 1rem;
+    display: block;
+  }
+
+  .card p {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    line-height: 1.7;
+  }
+
+  /* ── MODÉLISATION ── */
+  .model-section {
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .model-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4rem;
+    align-items: start;
+  }
+
+  .property-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-top: 1.5rem;
+  }
+
+  .property-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1.2rem 1.5rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    transition: border-color 0.2s;
+  }
+
+  .property-item:hover { border-color: var(--accent2); }
+
+  .property-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: rgba(0,200,255,0.08);
+    border: 1px solid rgba(0,200,255,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9rem;
+    flex-shrink: 0;
+  }
+
+  .property-text strong {
+    display: block;
+    font-family: 'Syne', sans-serif;
+    font-size: 0.85rem;
+    color: var(--accent2);
+    margin-bottom: 0.2rem;
+  }
+
+  .property-text span {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+
+  /* ── MATRICE ── */
+  .matrix-display {
+    margin-top: 2rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 2rem;
+    font-family: 'JetBrains Mono', monospace;
+    overflow-x: auto;
+  }
+
+  .matrix-display table {
+    border-collapse: collapse;
+    margin: 0 auto;
+  }
+
+  .matrix-display td {
+    width: 36px;
+    height: 36px;
+    text-align: center;
+    font-size: 0.85rem;
+    border: 1px solid var(--border);
+    transition: all 0.2s;
+    cursor: default;
+  }
+
+  .matrix-display td.one {
+    background: rgba(79,255,176,0.1);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .matrix-display td.zero { color: var(--text-muted); }
+
+  .matrix-display td.header {
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.7rem;
+    border: none;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+  }
+
+  .matrix-display td:hover:not(.header) {
+    background: rgba(79,255,176,0.2);
+  }
+
+  /* ── MESURES ── */
+  .measures-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+  }
+
+  .measure-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 2.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .measure-card.cn { border-top: 2px solid var(--accent); }
+  .measure-card.jc { border-top: 2px solid var(--accent2); }
+
+  .formula-box {
+    margin: 1.5rem 0;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.5rem;
+    text-align: center;
+  }
+
+  .formula {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.2rem;
+    color: var(--accent);
+  }
+
+  .formula.blue { color: var(--accent2); }
+
+  .formula-label {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-top: 0.5rem;
+    letter-spacing: 0.05em;
+  }
+
+  .interpretation {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.8rem;
+    padding: 1rem;
+    background: rgba(79,255,176,0.04);
+    border-radius: 6px;
+    margin-top: 1rem;
+  }
+
+  .interpretation.blue {
+    background: rgba(0,200,255,0.04);
+  }
+
+  .interpretation-icon {
+    font-size: 1rem;
+    flex-shrink: 0;
+  }
+
+  .interpretation p {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.6;
+  }
+
+  /* ── CODE BLOCK ── */
+  .code-block {
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-top: 1.5rem;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .code-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.8rem 1.2rem;
+    background: #161b22;
+    border-bottom: 1px solid #30363d;
+  }
+
+  .code-dots {
+    display: flex;
+    gap: 6px;
+  }
+
+  .dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+  }
+
+  .dot-r { background: #ff5f57; }
+  .dot-y { background: #ffbd2e; }
+  .dot-g { background: #28c840; }
+
+  .code-lang {
+    font-size: 0.7rem;
+    color: #8b949e;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .code-body {
+    padding: 1.5rem;
+    overflow-x: auto;
+    font-size: 0.8rem;
+    line-height: 1.8;
+    color: #e6edf3;
+  }
+
+  .kw { color: #ff7b72; }
+  .ty { color: #79c0ff; }
+  .fn { color: #d2a8ff; }
+  .cm { color: #8b949e; font-style: italic; }
+  .nu { color: #f2cc60; }
+  .st { color: #a5d6ff; }
+  .op { color: var(--accent); }
+
+  /* ── ALGORITHME ── */
+  .algo-section { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+
+  .algo-steps {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+    margin-bottom: 3rem;
+    position: relative;
+  }
+
+  .algo-steps::before {
+    content: '';
+    position: absolute;
+    top: 2.5rem;
+    left: 2.5rem;
+    right: 2.5rem;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    opacity: 0.3;
+    z-index: 0;
+  }
+
+  .algo-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 1rem;
+    padding: 0 1.5rem;
+    position: relative;
+    z-index: 1;
+  }
+
+  .step-num {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--bg);
+    border: 2px solid var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.1rem;
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+
+  .step-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: var(--text);
+  }
+
+  .step-desc {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    line-height: 1.6;
+  }
+
+  /* ── EXEMPLE VISUEL ── */
+  .example-section {
+    padding: 6rem 5rem;
+  }
+
+  .example-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3rem;
+    align-items: start;
+  }
+
+  .example-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .example-card-header {
+    padding: 1.2rem 1.8rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    background: var(--surface2);
+  }
+
+  .example-user-badge {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: rgba(79,255,176,0.1);
+    border: 1px solid rgba(79,255,176,0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 600;
+    color: var(--accent);
+    font-size: 0.9rem;
+  }
+
+  .example-card-body { padding: 1.5rem 1.8rem; }
+
+  .reco-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.9rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .reco-item:last-child { border-bottom: none; }
+
+  .reco-user {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .reco-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: var(--surface2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--accent2);
+  }
+
+  .reco-name {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .reco-meta {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-top: 0.1rem;
+  }
+
+  .score-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    padding: 0.3rem 0.8rem;
+    border-radius: 20px;
+    background: rgba(79,255,176,0.08);
+    border: 1px solid rgba(79,255,176,0.2);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .score-badge.low {
+    background: rgba(0,200,255,0.08);
+    border-color: rgba(0,200,255,0.2);
+    color: var(--accent2);
+  }
+
+  /* ── FOOTER / CONCLUSION ── */
+  .conclusion-section {
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 6rem 5rem;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .conclusion-section::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 600px;
+    height: 600px;
+    background: radial-gradient(circle, rgba(79,255,176,0.04) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .conclusion-section h2 {
+    font-size: clamp(2rem, 4vw, 3.5rem);
+    margin-bottom: 1.5rem;
+  }
+
+  .conclusion-section p {
+    color: white ;
+    font-size: 1rem;
+    max-width: 600px;
+    margin: 0 auto 2rem;
+    line-height: 1.8;
+  }
+
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+    justify-content: center;
+    margin-top: 2rem;
+  }
+
+  .tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    padding: 0.4rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    color: var(--text-muted);
+    letter-spacing: 0.08em;
+  }
+
+  footer {
+    padding: 2rem 5rem;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  footer p {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    letter-spacing: 0.05em;
+  }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .reveal {
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+
+  .reveal.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* ── SCROLL PROGRESS ── */
+  #progress-bar {
+    position: fixed;
+    top: 0; left: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    z-index: 200;
+    transition: width 0.1s linear;
+  }
+
+  /* ── FLOATING DOTS ── */
+  .bg-dots {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+
+  .bg-dot {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0;
+    animation: floatDot linear infinite;
+  }
+
+  @keyframes floatDot {
+    0% { transform: translateY(100vh) scale(0); opacity: 0; }
+    10% { opacity: 0.3; }
+    90% { opacity: 0.1; }
+    100% { transform: translateY(-10vh) scale(1); opacity: 0; }
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 1024px) {
+    .hero { grid-template-columns: 1fr; padding: 8rem 3rem 4rem; }
+    .hero-visual { display: none; }
+    .cards-grid { grid-template-columns: 1fr 1fr; }
+    .model-grid { grid-template-columns: 1fr; }
+    .measures-grid { grid-template-columns: 1fr; }
+    .algo-steps { grid-template-columns: 1fr 1fr; }
+    .example-grid { grid-template-columns: 1fr; }
+    section { padding: 4rem 3rem; }
+    nav { padding: 1rem 2rem; }
+  }
+
+  @media (max-width: 640px) {
+    .cards-grid { grid-template-columns: 1fr; }
+    .algo-steps { grid-template-columns: 1fr; }
+    .algo-steps::before { display: none; }
+    section { padding: 3rem 1.5rem; }
+    nav { padding: 1rem; }
+    .nav-links { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="progress-bar"></div>
+
+<div class="bg-dots" id="bgDots"></div>
+
+<!-- NAVIGATION -->
+<nav>
+  <div class="nav-logo">GraphFriend</div>
+  <ul class="nav-links">
+    <li><a href="#intro">Introduction</a></li>
+    <li><a href="#modelisation">Modélisation</a></li>
+    <li><a href="#mesures">Mesures</a></li>
+    <li><a href="#algorithme">Algorithme</a></li>
+    <li><a href="#exemples">Exemples</a></li>
+    <li><a href="#conclusion">Conclusion</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<section class="hero" id="intro">
+  <div class="hero-text">
+    <div class="hero-badge">Théorie des Graphes</div>
+    <h1>
+      Recommandation<br>
+      d'<span class="line-accent">Amis</span><br>
+      <span class="line-blue">par graphe</span>
+    </h1>
+    <p class="hero-desc">
+      Exploiter la structure du voisinage d'un réseau social pour proposer automatiquement des connexions pertinentes — sans données de profil.
+    </p>
+    <div class="hero-cta">
+      <a href="#modelisation" class="btn-primary">Explorer le projet</a>
+      <a href="#exemples" class="btn-secondary">Voir les exemples</a>
+    </div>
+  </div>
+
+  <div class="hero-visual">
+    <div class="graph-container">
+      <svg class="graph-svg" viewBox="0 0 420 420" id="heroGraph">
+        <defs>
+          <filter id="glow">
+            <feGaussianBlur stdDeviation="3" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <!-- Edges -->
+        <g id="edges">
+          <line class="edge" x1="210" y1="80"  x2="120" y2="200" id="e01"/>
+          <line class="edge" x1="210" y1="80"  x2="290" y2="180" id="e02"/>
+          <line class="edge" x1="120" y1="200" x2="290" y2="180" id="e12"/>
+          <line class="edge" x1="120" y1="200" x2="80"  y2="330" id="e13"/>
+          <line class="edge" x1="290" y1="180" x2="330" y2="310" id="e24"/>
+          <line class="edge" x1="80"  y1="330" x2="330" y2="310" id="e34"/>
+          <line class="edge" x1="330" y1="310" x2="210" y2="380" id="e45"/>
+          <line class="edge" x1="210" y1="380" x2="100" y2="380" id="e56"/>
+        </g>
+        <!-- Nodes -->
+        <g id="nodes">
+          <g class="node" data-id="0">
+            <circle cx="210" cy="80"  r="26" filter="url(#glow)"/>
+            <text x="210" y="80">0</text>
+          </g>
+          <g class="node" data-id="1">
+            <circle cx="120" cy="200" r="26" filter="url(#glow)"/>
+            <text x="120" y="200">1</text>
+          </g>
+          <g class="node" data-id="2">
+            <circle cx="290" cy="180" r="26" filter="url(#glow)"/>
+            <text x="290" y="180">2</text>
+          </g>
+          <g class="node" data-id="3">
+            <circle cx="80"  cy="330" r="26" filter="url(#glow)"/>
+            <text x="80"  y="330">3</text>
+          </g>
+          <g class="node" data-id="4">
+            <circle cx="330" cy="310" r="26" filter="url(#glow)"/>
+            <text x="330" y="310">4</text>
+          </g>
+          <g class="node" data-id="5">
+            <circle cx="210" cy="380" r="26" filter="url(#glow)"/>
+            <text x="210" y="380">5</text>
+          </g>
+          <g class="node" data-id="6">
+            <circle cx="100" cy="380" r="26" filter="url(#glow)"/>
+            <text x="100" y="380">6</text>
+          </g>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- PROBLÉMATIQUE -->
+<section id="problematique" style="padding: 3rem 5rem;">
+  <div class="section-header reveal">
+    <span class="section-number">01</span>
+    <div class="section-line"></div>
+    <h2>Problé<span class="accent">matique</span></h2>
+  </div>
+
+  <div class="cards-grid">
+    <div class="card reveal">
+      <span class="card-icon">🌐</span>
+      <h3>Contexte</h3>
+      <p>Avec la croissance des réseaux sociaux, il devient difficile pour un utilisateur de découvrir des personnes pertinentes à ajouter comme amis.</p>
+    </div>
+    <div class="card reveal" style="transition-delay: 0.1s">
+      <span class="card-icon">🎯</span>
+      <h3>Objectif</h3>
+      <p>Recommander de nouveaux amis en utilisant <strong style="color:var(--accent)">uniquement les relations d'amitié existantes</strong>, sans informations supplémentaires sur les profils.</p>
+    </div>
+    <div class="card reveal" style="transition-delay: 0.2s">
+      <span class="card-icon">💡</span>
+      <h3>Hypothèse centrale</h3>
+      <p>Deux utilisateurs non amis ont une forte probabilité de devenir amis s'ils <strong style="color:var(--accent)">partagent plusieurs amis communs</strong>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- MODÉLISATION -->
+<section class="model-section" id="modelisation">
+  <div class="section-header reveal">
+    <span class="section-number">02</span>
+    <div class="section-line"></div>
+    <h2>Modéli<span class="accent">sation</span></h2>
+  </div>
+
+  <div class="model-grid">
+    <div>
+      <h3 style="color:var(--accent2); margin-bottom: 1rem;">Représentation par un graphe G = (V, E)</h3>
+      <p style="color:var(--text-muted); line-height:1.8; margin-bottom:1.5rem;">
+        Le réseau social est modélisé comme un graphe mathématique où chaque élément du réseau correspond à une composante formelle précise.
+      </p>
+      <div class="property-list reveal">
+        <div class="property-item">
+          <div class="property-icon">⬤</div>
+          <div class="property-text">
+            <strong>Sommets (V)</strong>
+            <span>Chaque nœud représente un utilisateur du réseau social.</span>
+          </div>
+        </div>
+        <div class="property-item">
+          <div class="property-icon">—</div>
+          <div class="property-text">
+            <strong>Arêtes (E)</strong>
+            <span>Chaque arête représente une relation d'amitié entre deux utilisateurs.</span>
+          </div>
+        </div>
+        <div class="property-item">
+          <div class="property-icon">↔</div>
+          <div class="property-text">
+            <strong>Non orienté</strong>
+            <span>L'amitié est réciproque : si u est ami avec v, alors v est ami avec u.</span>
+          </div>
+        </div>
+        <div class="property-item">
+          <div class="property-icon">∅</div>
+          <div class="property-text">
+            <strong>Simple</strong>
+            <span>Pas de boucles, pas d'arêtes multiples entre deux mêmes utilisateurs.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="reveal">
+      <h3 style="color:var(--accent2); margin-bottom: 1rem;">Matrice d'adjacence adj[N][N]</h3>
+      <p style="color:var(--text-muted); line-height:1.8; margin-bottom:1rem;">
+        Nous représentons le graphe par une matrice d'adjacence carrée. L'accès au voisinage est direct et l'implémentation en C est simple.
+      </p>
+
+      <div class="formula-box">
+        <div class="formula">adj[i][j] = 1  si (i, j) ∈ E</div>
+        <div class="formula" style="margin-top:0.3rem; color: var(--text-muted)">adj[i][j] = 0  sinon</div>
+      </div>
+
+      <div class="matrix-display">
+        <p style="font-family:'Syne',sans-serif; font-size:0.7rem; color:var(--text-muted); margin-bottom:1rem; letter-spacing:0.1em; text-transform:uppercase;">Exemple — Réseau à 7 nœuds</p>
+        <table id="matrixTable">
+          <tr>
+            <td class="header"></td>
+            <td class="header">0</td><td class="header">1</td><td class="header">2</td>
+            <td class="header">3</td><td class="header">4</td><td class="header">5</td>
+            <td class="header">6</td>
+          </tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MESURES DE SIMILARITÉ -->
+<section id="mesures">
+  <div class="section-header reveal">
+    <span class="section-number">03</span>
+    <div class="section-line"></div>
+    <h2>Mesures de <span class="accent">Similarité</span></h2>
+  </div>
+
+  <div class="measures-grid">
+    <!-- Voisins communs -->
+    <div class="measure-card cn reveal">
+      <h3>Voisins Communs (CN)</h3>
+      <p style="color:var(--text-muted); font-size:0.9rem; line-height:1.7; margin-top:0.5rem;">
+        Le principe le plus simple : compter le nombre d'amis partagés entre deux utilisateurs. Plus ils en ont, plus la recommandation est pertinente.
+      </p>
+
+      <div class="formula-box">
+        <div class="formula">CN(u, v) = |N(u) ∩ N(v)|</div>
+        <div class="formula-label">Intersection des voisinages</div>
+      </div>
+
+      <div class="interpretation">
+        <div class="interpretation-icon">→</div>
+        <p>Plus CN(u,v) est élevé, plus la recommandation est forte. Cette mesure favorise les utilisateurs très connectés.</p>
+      </div>
+
+      <div class="code-block" style="margin-top:1.5rem;">
+        <div class="code-header">
+          <div class="code-dots">
+            <div class="dot dot-r"></div>
+            <div class="dot dot-y"></div>
+            <div class="dot dot-g"></div>
+          </div>
+          <span class="code-lang">C — common_neighbors</span>
+        </div>
+        <div class="code-body">
+<span class="ty">int</span> <span class="fn">common_neighbors</span>(<span class="ty">int</span> adj[N][N], <span class="ty">int</span> u, <span class="ty">int</span> v) {<br>
+&nbsp;&nbsp;<span class="ty">int</span> count = <span class="nu">0</span>;<br>
+&nbsp;&nbsp;<span class="kw">for</span> (<span class="ty">int</span> i = <span class="nu">0</span>; i &lt; N; i++) {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">if</span> (adj[u][i] <span class="op">==</span> <span class="nu">1</span> <span class="op">&amp;&amp;</span> adj[v][i] <span class="op">==</span> <span class="nu">1</span>)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;count<span class="op">++</span>;<br>
+&nbsp;&nbsp;}<br>
+&nbsp;&nbsp;<span class="kw">return</span> count;<br>
+}
+        </div>
+      </div>
+    </div>
+
+    <!-- Jaccard -->
+    <div class="measure-card jc reveal" style="transition-delay:0.15s">
+      <h3>Coefficient de Jaccard (J)</h3>
+      <p style="color:var(--text-muted); font-size:0.9rem; line-height:1.7; margin-top:0.5rem;">
+        Pour éviter de favoriser les utilisateurs très populaires, on normalise par l'union des voisinages. Le score est toujours compris entre 0 et 1.
+      </p>
+
+      <div class="formula-box">
+        <div class="formula blue">J(u, v) = |N(u) ∩ N(v)| / |N(u) ∪ N(v)|</div>
+        <div class="formula-label">Rapport intersection / union — J ∈ [0, 1]</div>
+      </div>
+
+      <div class="interpretation blue">
+        <div class="interpretation-icon">→</div>
+        <p>J = 0 : aucun ami commun. J = 1 : voisinages identiques. Mesure plus équitable que CN pour les nœuds à fort degré.</p>
+      </div>
+
+      <div class="code-block" style="margin-top:1.5rem;">
+        <div class="code-header">
+          <div class="code-dots">
+            <div class="dot dot-r"></div>
+            <div class="dot dot-y"></div>
+            <div class="dot dot-g"></div>
+          </div>
+          <span class="code-lang">C — jaccard</span>
+        </div>
+        <div class="code-body">
+<span class="ty">float</span> <span class="fn">jaccard</span>(<span class="ty">int</span> adj[N][N], <span class="ty">int</span> u, <span class="ty">int</span> v) {<br>
+&nbsp;&nbsp;<span class="ty">int</span> inter = <span class="nu">0</span>, uni = <span class="nu">0</span>;<br>
+&nbsp;&nbsp;<span class="kw">for</span> (<span class="ty">int</span> i = <span class="nu">0</span>; i &lt; N; i++) {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">if</span> (adj[u][i] <span class="op">||</span> adj[v][i]) {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;uni<span class="op">++</span>;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">if</span> (adj[u][i] <span class="op">&amp;&amp;</span> adj[v][i]) inter<span class="op">++</span>;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;}<br>
+&nbsp;&nbsp;}<br>
+&nbsp;&nbsp;<span class="kw">return</span> (uni <span class="op">==</span> <span class="nu">0</span>) ? <span class="nu">0.0</span> : (<span class="ty">float</span>)inter / uni;<br>
+}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ALGORITHME -->
+<section class="algo-section" id="algorithme">
+  <div class="section-header reveal">
+    <span class="section-number">04</span>
+    <div class="section-line"></div>
+    <h2>Algorithme de <span class="accent">Recommandation</span></h2>
+  </div>
+
+  <div class="algo-steps reveal">
+    <div class="algo-step">
+      <div class="step-num">1</div>
+      <div class="step-title">Identifier</div>
+      <p class="step-desc">Lister tous les utilisateurs qui ne sont <em>pas encore amis</em> avec u (et u ≠ v)</p>
+    </div>
+    <div class="algo-step">
+      <div class="step-num">2</div>
+      <div class="step-title">Calculer</div>
+      <p class="step-desc">Calculer le score de similarité de Jaccard entre u et chaque candidat v</p>
+    </div>
+    <div class="algo-step">
+      <div class="step-num">3</div>
+      <div class="step-title">Trier</div>
+      <p class="step-desc">Trier les candidats par score décroissant (tri simple par échange)</p>
+    </div>
+    <div class="algo-step">
+      <div class="step-num">4</div>
+      <div class="step-title">Recommander</div>
+      <p class="step-desc">Afficher les <strong style="color:var(--accent)">Top-K</strong> utilisateurs avec leur score Jaccard</p>
+    </div>
+  </div>
+
+  <div class="reveal" style="transition-delay:0.2s">
+    <h3 style="margin-bottom:1rem; color:var(--accent2);">Implémentation C — fonction recommend()</h3>
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-dots">
+          <div class="dot dot-r"></div>
+          <div class="dot dot-y"></div>
+          <div class="dot dot-g"></div>
+        </div>
+        <span class="code-lang">C — recommend.c</span>
+      </div>
+      <div class="code-body">
+<span class="kw">void</span> <span class="fn">recommend</span>(<span class="ty">int</span> adj[N][N], <span class="ty">int</span> u) {<br>
+&nbsp;&nbsp;<span class="ty">float</span> scores[N];&nbsp;&nbsp;<span class="ty">int</span> users[N];<br>
+<br>
+&nbsp;&nbsp;<span class="cm">// Initialisation</span><br>
+&nbsp;&nbsp;<span class="kw">for</span> (<span class="ty">int</span> i = <span class="nu">0</span>; i &lt; N; i++) { scores[i] = <span class="nu">-1</span>; users[i] = i; }<br>
+<br>
+&nbsp;&nbsp;<span class="cm">// Calcul des scores Jaccard pour les non-amis</span><br>
+&nbsp;&nbsp;<span class="kw">for</span> (<span class="ty">int</span> v = <span class="nu">0</span>; v &lt; N; v++)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">if</span> (v <span class="op">!=</span> u <span class="op">&amp;&amp;</span> <span class="op">!</span>adj[u][v])<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;scores[v] = <span class="fn">jaccard</span>(adj, u, v);<br>
+<br>
+&nbsp;&nbsp;<span class="cm">// Tri par sélection (ordre décroissant)</span><br>
+&nbsp;&nbsp;<span class="kw">for</span> (<span class="ty">int</span> i = <span class="nu">0</span>; i &lt; N <span class="op">-</span> <span class="nu">1</span>; i++)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">for</span> (<span class="ty">int</span> j = i <span class="op">+</span> <span class="nu">1</span>; j &lt; N; j++)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">if</span> (scores[j] <span class="op">&gt;</span> scores[i]) {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="ty">float</span> s = scores[i]; scores[i] = scores[j]; scores[j] = s;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="ty">int</span> t = users[i]; users[i] = users[j]; users[j] = t;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;}<br>
+<br>
+&nbsp;&nbsp;<span class="cm">// Affichage des Top-K recommandations</span><br>
+&nbsp;&nbsp;<span class="fn">printf</span>(<span class="st">"Recommandations pour l'utilisateur %d :\n"</span>, u);<br>
+&nbsp;&nbsp;<span class="ty">int</span> c = <span class="nu">0</span>;<br>
+&nbsp;&nbsp;<span class="kw">for</span> (<span class="ty">int</span> i = <span class="nu">0</span>; i &lt; N <span class="op">&amp;&amp;</span> c &lt; K; i++)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">if</span> (scores[i] <span class="op">&gt;</span> <span class="nu">0</span>) {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="fn">printf</span>(<span class="st">"Utilisateur %d (Jaccard = %.2f)\n"</span>, users[i], scores[i]);<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;c<span class="op">++</span>;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;}<br>
+}
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- EXEMPLES -->
+<section class="example-section" id="exemples">
+  <div class="section-header reveal">
+    <span class="section-number">05</span>
+    <div class="section-line"></div>
+    <h2>Exemples d'<span class="accent">utilisation</span></h2>
+  </div>
+
+  <p class="reveal" style="color:var(--text-muted); margin-bottom:2.5rem; max-width:700px; line-height:1.8;">
+    Le réseau de test comporte 7 utilisateurs (0–6) avec les connexions suivantes :<br>
+    <span style="font-family:'JetBrains Mono',monospace; font-size:0.85rem; color:var(--accent)">
+      0–1, 0–2, 1–2, 1–3, 2–4, 3–4, 4–5, 5–6
+    </span>
+  </p>
+
+  <div class="example-grid">
+    <div class="reveal">
+      <div class="example-card">
+        <div class="example-card-header">
+          <div class="example-user-badge">U0</div>
+          <div>
+            <div style="font-family:'Syne',sans-serif; font-weight:700; font-size:0.95rem;">Utilisateur 0</div>
+            <div style="font-size:0.75rem; color:var(--text-muted);">Amis actuels : 1, 2</div>
+          </div>
+        </div>
+        <div class="example-card-body">
+          <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:1rem;">Candidats non-amis évalués par Jaccard :</p>
+          <div class="reco-item">
+            <div class="reco-user">
+              <div class="reco-avatar">3</div>
+              <div>
+                <div class="reco-name">Utilisateur 3</div>
+                <div class="reco-meta">Ami commun : 1 → N(0)∩N(3) = {1}</div>
+              </div>
+            </div>
+            <span class="score-badge">J = 0.33</span>
+          </div>
+          <div class="reco-item">
+            <div class="reco-user">
+              <div class="reco-avatar">4</div>
+              <div>
+                <div class="reco-name">Utilisateur 4</div>
+                <div class="reco-meta">Ami commun : 2 → N(0)∩N(4) = {2}</div>
+              </div>
+            </div>
+            <span class="score-badge low">J = 0.25</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="reveal" style="transition-delay:0.15s">
+      <div class="example-card">
+        <div class="example-card-header">
+          <div class="example-user-badge" style="color:var(--accent2); border-color:rgba(0,200,255,0.3); background:rgba(0,200,255,0.08)">U3</div>
+          <div>
+            <div style="font-family:'Syne',sans-serif; font-weight:700; font-size:0.95rem;">Utilisateur 3</div>
+            <div style="font-size:0.75rem; color:var(--text-muted);">Amis actuels : 1, 4</div>
+          </div>
+        </div>
+        <div class="example-card-body">
+          <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:1rem;">Recommandations basées sur les amis indirects :</p>
+          <div class="reco-item">
+            <div class="reco-user">
+              <div class="reco-avatar" style="color:var(--accent2)">0</div>
+              <div>
+                <div class="reco-name">Utilisateur 0</div>
+                <div class="reco-meta">Ami commun : 1 → N(3)∩N(0) = {1}</div>
+              </div>
+            </div>
+            <span class="score-badge">J = 0.33</span>
+          </div>
+          <div class="reco-item">
+            <div class="reco-user">
+              <div class="reco-avatar" style="color:var(--accent2)">2</div>
+              <div>
+                <div class="reco-name">Utilisateur 2</div>
+                <div class="reco-meta">Amis communs : 1, 4 → N(3)∩N(2) = {1,4}</div>
+              </div>
+            </div>
+            <span class="score-badge">J = 0.50</span>
+          </div>
+          <div class="reco-item">
+            <div class="reco-user">
+              <div class="reco-avatar" style="color:var(--accent2)">5</div>
+              <div>
+                <div class="reco-name">Utilisateur 5</div>
+                <div class="reco-meta">Ami commun : 4 → N(3)∩N(5) = {4}</div>
+              </div>
+            </div>
+            <span class="score-badge low">J = 0.25</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMPLEXITÉ -->
+  <div style="margin-top:3rem;" class="reveal">
+    <h3 style="color:var(--accent2); margin-bottom:1rem;">Analyse de complexité</h3>
+    <div style="display:grid; grid-template-columns: repeat(3,1fr); gap:1.5rem;">
+      <div class="card" style="text-align:center;">
+        <div style="font-family:'JetBrains Mono',monospace; font-size:1.5rem; color:var(--accent); margin-bottom:0.5rem;">O(N²)</div>
+        <h3 style="font-size:0.9rem; margin-bottom:0.5rem;">Stockage</h3>
+        <p>Matrice d'adjacence N × N</p>
+      </div>
+      <div class="card" style="text-align:center;">
+        <div style="font-family:'JetBrains Mono',monospace; font-size:1.5rem; color:var(--accent2); margin-bottom:0.5rem;">O(N²)</div>
+        <h3 style="font-size:0.9rem; margin-bottom:0.5rem;">Calcul Jaccard</h3>
+        <p>N candidats × parcours en O(N)</p>
+      </div>
+      <div class="card" style="text-align:center;">
+        <div style="font-family:'JetBrains Mono',monospace; font-size:1.5rem; color:var(--highlight); margin-bottom:0.5rem;">O(N²)</div>
+        <h3 style="font-size:0.9rem; margin-bottom:0.5rem;">Tri</h3>
+        <p>Tri par sélection sur N éléments</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CONCLUSION -->
+<section class="conclusion-section" id="conclusion">
+  <div class="section-header reveal" style="justify-content:center;">
+    <span class="section-number">06</span>
+    <div class="section-line"></div>
+    <h2>Conclu<span class="accent">sion</span></h2>
+  </div>
+
+  <p class="reveal">
+    Ce projet démontre qu'il est possible de concevoir un système de recommandation simple, interprétable et efficace en exploitant uniquement la structure topologique d'un graphe social. L'utilisation d'une matrice d'adjacence et du coefficient de Jaccard offre une implémentation claire, adaptée à un contexte académique et extensible vers des approches plus complexes.
+  </p>
+
+  <div class="tags reveal">
+    <span class="tag">Théorie des graphes</span>
+    <span class="tag">Matrice d'adjacence</span>
+    <span class="tag">Coefficient de Jaccard</span>
+    <span class="tag">Voisins communs</span>
+    <span class="tag">Langage C</span>
+    <span class="tag">Top-K recommandation</span>
+    <span class="tag">Réseaux sociaux</span>
+    <span class="tag">Link prediction</span>
+  </div>
+</section>
+
+<footer>
+  <p>Système de Recommandation d'Amis — Théorie des Graphes</p>
+  <p style="color:var(--accent); font-family:'JetBrains Mono',monospace;">GraphFriend — C Implementation</p>
+</footer>
+
+<script>
+/* ── PROGRESS BAR ── */
+const bar = document.getElementById('progress-bar');
+window.addEventListener('scroll', () => {
+  const pct = (window.scrollY / (document.body.scrollHeight - window.innerHeight)) * 100;
+  bar.style.width = pct + '%';
+});
+
+/* ── REVEAL ON SCROLL ── */
+const reveals = document.querySelectorAll('.reveal');
+const obs = new IntersectionObserver((entries) => {
+  entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); } });
+}, { threshold: 0.1 });
+reveals.forEach(r => obs.observe(r));
+
+/* ── ADJACENCY MATRIX ── */
+const adj = [
+  [0,1,1,0,0,0,0],
+  [1,0,1,1,0,0,0],
+  [1,1,0,0,1,0,0],
+  [0,1,0,0,1,0,0],
+  [0,0,1,1,0,1,0],
+  [0,0,0,0,1,0,1],
+  [0,0,0,0,0,1,0]
+];
+
+const table = document.getElementById('matrixTable');
+for (let i = 0; i < 7; i++) {
+  const row = document.createElement('tr');
+  const hdr = document.createElement('td');
+  hdr.className = 'header'; hdr.textContent = i;
+  row.appendChild(hdr);
+  for (let j = 0; j < 7; j++) {
+    const td = document.createElement('td');
+    td.textContent = adj[i][j];
+    td.className = adj[i][j] === 1 ? 'one' : 'zero';
+    row.appendChild(td);
+  }
+  table.appendChild(row);
+}
+
+/* ── GRAPH INTERACTION ── */
+const nodeEls = document.querySelectorAll('.node');
+const edgeMap = {
+  '01': 'e01', '10': 'e01',
+  '02': 'e02', '20': 'e02',
+  '12': 'e12', '21': 'e12',
+  '13': 'e13', '31': 'e13',
+  '24': 'e24', '42': 'e24',
+  '34': 'e34', '43': 'e34',
+  '45': 'e45', '54': 'e45',
+  '56': 'e56', '65': 'e56',
+};
+
+nodeEls.forEach(node => {
+  const id = parseInt(node.dataset.id);
+  node.addEventListener('mouseenter', () => {
+    for (let j = 0; j < 7; j++) {
+      if (adj[id][j] === 1) {
+        const key = `${id}${j}`;
+        const edgeEl = document.getElementById(edgeMap[key]);
+        if (edgeEl) edgeEl.classList.add('active');
+      }
+    }
+  });
+  node.addEventListener('mouseleave', () => {
+    document.querySelectorAll('.edge').forEach(e => e.classList.remove('active'));
+  });
+});
+
+/* ── FLOATING DOTS ── */
+const container = document.getElementById('bgDots');
+for (let i = 0; i < 25; i++) {
+  const dot = document.createElement('div');
+  dot.className = 'bg-dot';
+  dot.style.left = Math.random() * 100 + '%';
+  dot.style.width = dot.style.height = (Math.random() * 3 + 1) + 'px';
+  dot.style.animationDuration = (Math.random() * 20 + 15) + 's';
+  dot.style.animationDelay = (Math.random() * 20) + 's';
+  container.appendChild(dot);
+}
+</script>
+</body>
+</html>
